@@ -52,6 +52,20 @@ defmodule Cantastic.EmitterSpec do
     }
   end
 
+  defp battery_status_request_frame_spec do
+    %FrameSpecification{
+      id: 0x100,
+      rtr: true,
+      name: "battery_status_request",
+      network_name: :test_network,
+      frequency: 50,
+      signal_specifications: [],
+      data_length: 0,
+      byte_number: 0,
+      checksum_required: false
+    }
+  end
+
   defp data_payload(raw_frame) do
     <<_id::32, _byte_number::8, _pad::24, payload::binary-size(8)>> = raw_frame
     payload
@@ -109,6 +123,27 @@ defmodule Cantastic.EmitterSpec do
         for raw <- sent do
           expect(data_payload(raw)) |> to(eq(<<0x12, 0x34, 0, 0, 0, 0, 0, 0>>))
         end
+      end
+    end
+
+    context "when the frame is a remote request" do
+      it "sends it without a configure/3 call, with the RTR flag and no data" do
+        {:ok, pid} =
+          Emitter.start_link(%{
+            process_name: :CantasticTestNetworkBatteryStatusRequestEmitter,
+            frame_specification: battery_status_request_frame_spec(),
+            socket: :fake_socket,
+            network_name: :test_network
+          })
+
+        Emitter.send_frame(:test_network, "battery_status_request")
+        Process.sleep(30)
+
+        [raw] = FakeSocket.sent()
+        expect(raw) |> to(eq(<<0x00, 0x01, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>))
+
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
       end
     end
 

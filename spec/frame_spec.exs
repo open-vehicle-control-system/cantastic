@@ -29,6 +29,21 @@ defmodule Cantastic.FrameSpec do
         expect(Frame.to_string(frame())) |> to(eq("[Frame] my_network - 00000903 (ext)  [4]  00 00 27 10"))
       end
     end
+
+    context "with a remote request" do
+      # The byte count is what the request asks for; it carries no data.
+      let :frame, do: %Frame{
+        id: 0x7A1,
+        rtr: true,
+        raw_data: <<>>,
+        byte_number: 8,
+        network_name: :my_network
+      }
+
+      it "marks it as a remote request" do
+        expect(Frame.to_string(frame())) |> to(eq("[Frame] my_network - 7A1 (rtr)  [8]  "))
+      end
+    end
   end
 
   describe "encoding a frame for the socket" do
@@ -39,6 +54,20 @@ defmodule Cantastic.FrameSpec do
 
       expect(Frame.to_raw(frame))
       |> to(eq(<<0xA1, 0x07, 0x00, 0x00, 2, 0, 0, 0, 0xAA, 0xBB, 0, 0, 0, 0, 0, 0>>))
+    end
+
+    it "sets CAN_RTR_FLAG for a remote request, with no data behind it" do
+      frame = %Frame{id: 0x009, rtr: true, raw_data: <<>>, byte_number: 0}
+
+      expect(Frame.to_raw(frame))
+      |> to(eq(<<0x09, 0x00, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>))
+    end
+
+    it "sets both flags for an extended remote request" do
+      frame = %Frame{id: 0x009, extended: true, rtr: true, raw_data: <<>>, byte_number: 0}
+
+      expect(Frame.to_raw(frame))
+      |> to(eq(<<0x09, 0x00, 0x00, 0xC0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>))
     end
 
     it "sets CAN_EFF_FLAG for an extended id, even one that would fit in 11 bits" do
