@@ -55,6 +55,61 @@ defmodule Cantastic.FrameSpecificationSpec do
       |> not_to(eq(FrameSpecification.can_id(extended)))
     end
 
+    it "is a data frame by default" do
+      {:ok, spec} =
+        FrameSpecification.from_yaml(
+          :ovcs,
+          %{id: 0x1AA, name: "vms_command", signals: signals()},
+          :receive
+        )
+
+      expect(spec.rtr) |> to(eq(false))
+    end
+
+    it "keys a remote request by its id with CAN_RTR_FLAG set" do
+      {:ok, spec} =
+        FrameSpecification.from_yaml(
+          :ovcs,
+          %{id: 0x009, rtr: true, name: "get_encoder_estimates_request", frequency: 20},
+          :emit
+        )
+
+      expect(spec.rtr) |> to(eq(true))
+      expect(FrameSpecification.can_id(spec)) |> to(eq(0x40000009))
+    end
+
+    it "tells a remote request apart from the data frame answering it" do
+      {:ok, request} =
+        FrameSpecification.from_yaml(
+          :ovcs,
+          %{id: 0x009, rtr: true, name: "request", frequency: 20},
+          :emit
+        )
+
+      {:ok, response} =
+        FrameSpecification.from_yaml(
+          :ovcs,
+          %{id: 0x009, name: "response", signals: signals()},
+          :receive
+        )
+
+      expect(FrameSpecification.can_id(request))
+      |> not_to(eq(FrameSpecification.can_id(response)))
+    end
+
+    it "refuses signals on a remote request" do
+      message =
+        thrown(fn ->
+          FrameSpecification.from_yaml(
+            :ovcs,
+            %{id: 0x009, rtr: true, name: "request", frequency: 20, signals: signals()},
+            :emit
+          )
+        end)
+
+      expect(String.contains?(message, "carries no data")) |> to(eq(true))
+    end
+
     it "refuses an id above 0x7FF unless the frame is extended" do
       message =
         thrown(fn ->

@@ -35,7 +35,7 @@ defmodule Cantastic.Emitter do
      %{
        socket: socket,
        network_name: network_name,
-       parameters_builder_function: :default,
+       parameters_builder_function: default_parameters_builder_function(),
        sending_timer: nil,
        data: %{},
        frequency: frame_specification.frequency,
@@ -99,7 +99,7 @@ defmodule Cantastic.Emitter do
   def handle_call({:configure, initialization_args}, _from, state) do
     parameters_builder_function =
       case initialization_args.parameters_builder_function do
-        :default -> fn data -> {:ok, data, data} end
+        :default -> default_parameters_builder_function()
         function when is_function(function) -> function
       end
 
@@ -257,6 +257,11 @@ defmodule Cantastic.Emitter do
     emitter = Interface.emitter_process_name(network_name, frame.name)
     GenServer.cast(emitter, {:forward, frame})
   end
+
+  # Emitting a frame whose data needs no assembling -- a remote request, or one
+  # whose signal values were set with `update/4` -- should not require a
+  # `configure/3` call that has nothing to configure.
+  defp default_parameters_builder_function, do: fn data -> {:ok, data, data} end
 
   defp send_raw(state, raw_frame) do
     case Socket.send(state.socket, raw_frame) do
