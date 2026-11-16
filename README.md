@@ -179,7 +179,7 @@ can_networks:
 | `:name` | The signal name, will be used in your own code to reference it | True |  |
 | `:value_start` | The bit number where the raw signal starts | True | |
 | `:value_length` | The number of bits to use for this signal | True | |
-| `:kind` | The type of value to be returned, one of: `"decimal"`, `"integer"`, `"static"`, `"enum"`, `"checksum"` (see below) | False | `"decimal"` |
+| `:kind` | The type of value to be returned, one of: `"decimal"`, `"float"`, `"integer"`, `"static"`, `"enum"`, `"checksum"` (see below) | False | `"decimal"` |
 | `:precision` | The precision to which a decimal signal should be rounded to | False | 2 |
 | `:sign` | Wheter the signal should be interpreted as a signed or unsigned integer | False | `"unsigned"` |
 | `:endianness` | The endianness to be used to interpret the signal | False | `"little"` |
@@ -223,6 +223,43 @@ can_networks:
             kind: static
             value: 0xAB
 
+```
+
+##### Float signals
+
+A signal of kind `"float"` is an IEEE-754 binary value on the wire, as used by
+motor controllers and other devices that send raw C floats. Its `value_length`
+must be 16, 32 or 64, and its value is a native Elixir float rather than a
+`Decimal`. `endianness` applies as it does to the other kinds; `sign` and
+`precision` do not, since the format carries its own sign and the value is not
+rounded.
+
+`scale` and `offset` are applied as they are elsewhere, so the defaults of 1 and
+0 leave the wire value untouched.
+
+The BEAM has no float term for NaN or infinity, so those encodings are carried
+as the atoms `:nan`, `:infinity` and `:negative_infinity`. A received frame
+decodes them to those atoms, and an emitter accepts them in place of a number.
+Both NaN encodings decode to `:nan`; emitting it produces a quiet NaN. `scale`
+and `offset` are not applied to a non-finite value.
+
+```YAML
+received_frames:
+  - name: encoder_estimates
+    id: 0x129
+    signals:
+      - name: position
+        kind: float
+        value_start: 0
+        value_length: 32
+        endianness: little
+        unit: turns
+      - name: velocity
+        kind: float
+        value_start: 32
+        value_length: 32
+        endianness: little
+        unit: turns/s
 ```
 
 ##### Checksum signals

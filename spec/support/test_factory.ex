@@ -29,6 +29,12 @@ defmodule Cantastic.TestFactory do
     integer_signal_specification(Map.merge(%{kind: "decimal"}, Map.new(overrides)))
   end
 
+  def float_signal_specification(overrides \\ %{}) do
+    integer_signal_specification(
+      Map.merge(%{kind: "float", value_length: 32}, Map.new(overrides))
+    )
+  end
+
   def static_signal_specification(value, value_length \\ 8, overrides \\ %{}) do
     integer_signal_specification(
       Map.merge(

@@ -163,6 +163,17 @@ defmodule Cantastic.SignalSpecificationSpec do
       expect(String.contains?(message, "mapping is missing")) |> to(eq(true))
     end
 
+    it "passes for a float signal of an IEEE-754 width" do
+      spec = %{base() | kind: "float", value_length: 32}
+      expect(thrown(fn -> SignalSpecification.validate_specification!(spec) end)) |> to(eq(:no_throw))
+    end
+
+    it "throws when a float signal is not an IEEE-754 width" do
+      spec = %{base() | kind: "float", value_length: 24}
+      message = thrown(fn -> SignalSpecification.validate_specification!(spec) end)
+      expect(String.contains?(message, "must be 16, 32, 64 bits long")) |> to(eq(true))
+    end
+
     it "throws when a static signal has no value" do
       spec = %{base() | kind: "static", value: nil}
       message = thrown(fn -> SignalSpecification.validate_specification!(spec) end)
