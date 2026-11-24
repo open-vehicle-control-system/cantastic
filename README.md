@@ -35,6 +35,11 @@ children = [
 A Mix release leaves `runtime: false` dependencies out, so add
 `applications: [cantastic: :load]` to the release configuration as well.
 
+`Cantastic.Supervisor` accepts `:max_restarts` and `:max_seconds`. With
+`max_restarts: 0`, a crash anywhere in Cantastic - a receiver losing its socket
+when the adapter is unplugged, say - stops the whole tree, so your supervisor
+sees the failure and decides what to do about it.
+
 ## OTP App Configuration
 
 ### Example

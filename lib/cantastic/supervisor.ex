@@ -8,29 +8,42 @@ defmodule Cantastic.Supervisor do
   supervision tree:
 
       children = [
-        Cantastic.Supervisor
+        {Cantastic.Supervisor, max_restarts: 0}
       ]
 
   Only one instance may run at a time, since its processes are registered under
   fixed names.
+
+  ## Options
+
+    * `:max_restarts` and `:max_seconds` - the restart intensity of this
+      supervisor and of the dynamic supervisor that runs the receivers,
+      emitters and watchers. Defaults to OTP's 3 restarts in 5 seconds. With
+      `max_restarts: 0`, any crash - such as a receiver losing its socket when
+      a USB adapter is unplugged - stops the whole tree instead of restarting a
+      process on a socket that is no longer usable, so the failure reaches your
+      own supervisor.
   """
 
   use Supervisor
 
   @doc false
-  def start_link(init_arg \\ []) do
-    Supervisor.start_link(__MODULE__, init_arg, name: __MODULE__)
+  def start_link(opts \\ []) do
+    Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
   end
 
   @impl true
-  def init(_init_arg) do
+  def init(opts) do
+    restart_intensity = Keyword.take(opts, [:max_restarts, :max_seconds])
+
     children = [
       {Cantastic.ConfigurationStore, []},
-      {DynamicSupervisor, name: Cantastic.DynamicSupervisor, strategy: :one_for_one},
+      {DynamicSupervisor,
+       [name: Cantastic.DynamicSupervisor, strategy: :one_for_one] ++ restart_intensity},
       {Cantastic.Socketcand, []},
       {Cantastic.DynamicInitializer, []}
     ]
 
-    Supervisor.init(children, strategy: :one_for_one)
+    Supervisor.init(children, [strategy: :one_for_one] ++ restart_intensity)
   end
 end
