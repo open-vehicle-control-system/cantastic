@@ -215,6 +215,8 @@ defmodule Cantastic.Interface do
 
   defp setup_can_interface(interface, bitrate, true = setup_can_interfaces, attempts_left) do
     with {_output, 0} <-
+           System.cmd("ip", ["link", "set", interface, "down"], stderr_to_stdout: true),
+         {_output, 0} <-
            System.cmd("ip", ["link", "set", interface, "type", "can", "bitrate", "#{bitrate}"],
              stderr_to_stdout: true
            ),
