@@ -147,8 +147,8 @@ defmodule Cantastic.Interface do
   end
 
   defp initialize_socket(interface, bitrate, setup_can_interfaces) do
-    case setup_can_interface(interface, bitrate, setup_can_interfaces) do
-      :ok -> Socket.bind_raw(interface)
+    with :ok <- setup_can_interface(interface, bitrate, setup_can_interfaces) do
+      Socket.bind_raw(interface)
     end
   end
 
@@ -181,6 +181,7 @@ defmodule Cantastic.Interface do
 
   defp setup_can_interface(interface, _bitrate, _setup_can_interfaces, 40) do
     Logger.error("Could not open CAN bus interface #{interface}")
+    {:error, {:interface_setup_failed, interface}}
   end
 
   defp setup_can_interface(interface, _bitrate, false = _setup_can_interfaces, _retry_number) do
@@ -237,7 +238,7 @@ defmodule Cantastic.Interface do
           You should then set the SETUP_CAN_INTERFACES env variable to "false"
         """)
 
-        System.stop(1)
+        {:error, {:interface_setup_not_permitted, interface}}
 
       {output, _} ->
         Logger.warning(
