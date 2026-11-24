@@ -220,9 +220,7 @@ defmodule Cantastic.Interface do
              stderr_to_stdout: true
            ),
          {_output, 0} <-
-           System.cmd("ip", ["link", "set", interface, "txqueuelen", "1000"],
-             stderr_to_stdout: true
-           ),
+           System.cmd("ip", ["link", "set", interface, "qlen", "1000"], stderr_to_stdout: true),
          {_output, 0} <-
            System.cmd("ip", ["link", "set", interface, "up"], stderr_to_stdout: true) do
       Logger.info(
