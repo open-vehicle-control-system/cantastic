@@ -21,7 +21,8 @@ defmodule Cantastic.Interface do
           initialize_socket(
             network.interface,
             network.bitrate,
-            ConfigurationStore.setup_can_interfaces()
+            ConfigurationStore.setup_can_interfaces(),
+            ConfigurationStore.setup_can_interface_attempts()
           )
 
         Logger.info(
@@ -146,8 +147,8 @@ defmodule Cantastic.Interface do
     |> String.to_atom()
   end
 
-  defp initialize_socket(interface, bitrate, setup_can_interfaces) do
-    with :ok <- setup_can_interface(interface, bitrate, setup_can_interfaces) do
+  defp initialize_socket(interface, bitrate, setup_can_interfaces, attempts) do
+    with :ok <- setup_can_interface(interface, bitrate, setup_can_interfaces, attempts) do
       Socket.bind_raw(interface)
     end
   end
@@ -177,14 +178,7 @@ defmodule Cantastic.Interface do
     end)
   end
 
-  defp setup_can_interface(interface, bitrate, setup_can_interfaces, retry_number \\ 0)
-
-  defp setup_can_interface(interface, _bitrate, _setup_can_interfaces, 40) do
-    Logger.error("Could not open CAN bus interface #{interface}")
-    {:error, {:interface_setup_failed, interface}}
-  end
-
-  defp setup_can_interface(interface, _bitrate, false = _setup_can_interfaces, _retry_number) do
+  defp setup_can_interface(interface, _bitrate, false = _setup_can_interfaces, _attempts_left) do
     Logger.debug(
       "Connection to the CAN bus #{interface} skipped following can interface setup config"
     )
@@ -192,7 +186,12 @@ defmodule Cantastic.Interface do
     :ok
   end
 
-  defp setup_can_interface(interface, bitrate, setup_can_interfaces, retry_number)
+  defp setup_can_interface(interface, _bitrate, _setup_can_interfaces, 0 = _attempts_left) do
+    Logger.error("Could not open CAN bus interface #{interface}")
+    {:error, {:interface_setup_failed, interface}}
+  end
+
+  defp setup_can_interface(interface, bitrate, setup_can_interfaces, attempts_left)
        when binary_part(interface, 0, 4) == "vcan" do
     with {_output, 0} <- System.cmd("ip", ["link", "add", "dev", interface, "type", "vcan"]),
          {_output, 0} <- System.cmd("ip", ["link", "set", "up", interface]),
@@ -210,11 +209,11 @@ defmodule Cantastic.Interface do
         """)
 
         :timer.sleep(1000)
-        setup_can_interface(interface, bitrate, setup_can_interfaces, retry_number + 1)
+        setup_can_interface(interface, bitrate, setup_can_interfaces, attempts_left - 1)
     end
   end
 
-  defp setup_can_interface(interface, bitrate, true = setup_can_interfaces, retry_number) do
+  defp setup_can_interface(interface, bitrate, true = setup_can_interfaces, attempts_left) do
     with {_output, 0} <-
            System.cmd("ip", ["link", "set", interface, "type", "can", "bitrate", "#{bitrate}"],
              stderr_to_stdout: true
@@ -244,7 +243,7 @@ defmodule Cantastic.Interface do
         )
 
         :timer.sleep(500)
-        setup_can_interface(interface, bitrate, setup_can_interfaces, retry_number + 1)
+        setup_can_interface(interface, bitrate, setup_can_interfaces, attempts_left - 1)
     end
   end
 end
