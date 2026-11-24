@@ -20,6 +20,21 @@ def deps do
 end
 ```
 
+By default Cantastic starts with your application and brings every configured
+CAN interface up before it finishes starting. If the adapter may be missing -
+a USB CAN adapter that is unplugged, say - that stops your release from booting.
+To decide yourself when Cantastic starts, mark the dependency `runtime: false`
+and start `Cantastic.Supervisor` under your own supervisor:
+
+```elixir
+children = [
+  Cantastic.Supervisor
+]
+```
+
+A Mix release leaves `runtime: false` dependencies out, so add
+`applications: [cantastic: :load]` to the release configuration as well.
+
 ## OTP App Configuration
 
 ### Example
