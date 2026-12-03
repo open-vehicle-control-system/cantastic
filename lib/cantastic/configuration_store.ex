@@ -9,6 +9,8 @@ defmodule Cantastic.ConfigurationStore do
     state = %{
       networks: networks,
       setup_can_interfaces: Application.get_env(:cantastic, :setup_can_interfaces) || false,
+      setup_can_interface_attempts:
+        Application.get_env(:cantastic, :setup_can_interface_attempts, 40),
       socketcand_ip_interface:
         Application.get_env(:cantastic, :socketcand_ip_interface) || "eth0",
       enable_socketcand: Application.get_env(:cantastic, :enable_socketcand) || false
@@ -47,6 +49,12 @@ defmodule Cantastic.ConfigurationStore do
   def setup_can_interfaces() do
     Agent.get(__MODULE__, fn state ->
       state.setup_can_interfaces
+    end)
+  end
+
+  def setup_can_interface_attempts() do
+    Agent.get(__MODULE__, fn state ->
+      state.setup_can_interface_attempts
     end)
   end
 
