@@ -72,6 +72,70 @@ defmodule Cantastic.SignalInterpretSpec do
       end
     end
 
+    context "for a float signal" do
+      let :spec,
+        do: TestFactory.float_signal_specification(%{value_start: 0, endianness: "little"})
+
+      it "decodes an IEEE-754 single as a native float" do
+        {:ok, signal} = Signal.interpret(frame(<<0, 0, 0, 64>>), spec())
+        expect(signal.value) |> to(eq(2.0))
+        expect(signal.kind) |> to(eq("float"))
+      end
+
+      it "decodes a big-endian single" do
+        spec = %{spec() | endianness: "big"}
+        {:ok, signal} = Signal.interpret(frame(<<64, 0, 0, 0>>), spec)
+        expect(signal.value) |> to(eq(2.0))
+      end
+
+      it "decodes a double" do
+        spec = %{spec() | value_length: 64}
+        {:ok, signal} = Signal.interpret(frame(<<2.5::little-float-size(64)>>), spec)
+        expect(signal.value) |> to(eq(2.5))
+      end
+
+      it "applies scale and offset" do
+        spec = %{spec() | scale: D.new(2), offset: D.new(1)}
+        {:ok, signal} = Signal.interpret(frame(<<0, 0, 0, 64>>), spec)
+        expect(signal.value) |> to(eq(5.0))
+      end
+
+      it "decodes a quiet NaN as :nan" do
+        {:ok, signal} = Signal.interpret(frame(<<0, 0, 192, 127>>), spec())
+        expect(signal.value) |> to(eq(:nan))
+      end
+
+      it "decodes a signalling NaN as :nan" do
+        {:ok, signal} = Signal.interpret(frame(<<1, 0, 128, 127>>), spec())
+        expect(signal.value) |> to(eq(:nan))
+      end
+
+      it "decodes the infinities" do
+        {:ok, positive} = Signal.interpret(frame(<<0, 0, 128, 127>>), spec())
+        {:ok, negative} = Signal.interpret(frame(<<0, 0, 128, 255>>), spec())
+        expect(positive.value) |> to(eq(:infinity))
+        expect(negative.value) |> to(eq(:negative_infinity))
+      end
+
+      it "decodes a big-endian infinity" do
+        spec = %{spec() | endianness: "big"}
+        {:ok, signal} = Signal.interpret(frame(<<127, 128, 0, 0>>), spec)
+        expect(signal.value) |> to(eq(:infinity))
+      end
+
+      it "leaves scale and offset off a non-finite value" do
+        spec = %{spec() | scale: D.new(2), offset: D.new(1)}
+        {:ok, signal} = Signal.interpret(frame(<<0, 0, 128, 127>>), spec)
+        expect(signal.value) |> to(eq(:infinity))
+      end
+
+      it "does not mistake the largest finite value for an infinity" do
+        spec = %{spec() | value_length: 64}
+        {:ok, signal} = Signal.interpret(frame(<<1.7976931348623157e308::little-float-size(64)>>), spec)
+        expect(signal.value) |> to(eq(1.7976931348623157e308))
+      end
+    end
+
     context "for an enum signal" do
       let :spec,
         do: TestFactory.enum_signal_specification(%{0 => "off", 1 => "on"}, 8, %{value_start: 0})
@@ -133,6 +197,52 @@ defmodule Cantastic.SignalInterpretSpec do
         })
 
       expect(Signal.build_raw(spec, D.new(-1))) |> to(eq(<<0xFF>>))
+    end
+
+    it "encodes a little-endian IEEE-754 single" do
+      spec = TestFactory.float_signal_specification(%{endianness: "little"})
+      expect(Signal.build_raw(spec, 2.0)) |> to(eq(<<0, 0, 0, 64>>))
+    end
+
+    it "encodes the non-finite values from their atoms" do
+      spec = TestFactory.float_signal_specification(%{endianness: "little"})
+      expect(Signal.build_raw(spec, :nan)) |> to(eq(<<0, 0, 192, 127>>))
+      expect(Signal.build_raw(spec, :infinity)) |> to(eq(<<0, 0, 128, 127>>))
+      expect(Signal.build_raw(spec, :negative_infinity)) |> to(eq(<<0, 0, 128, 255>>))
+    end
+
+    it "encodes a big-endian non-finite value" do
+      spec = TestFactory.float_signal_specification(%{endianness: "big"})
+      expect(Signal.build_raw(spec, :infinity)) |> to(eq(<<127, 128, 0, 0>>))
+    end
+
+    it "round-trips the non-finite values at every width" do
+      for value_length <- [16, 32, 64],
+          endianness <- ["little", "big"],
+          value <- [:nan, :infinity, :negative_infinity] do
+        spec =
+          TestFactory.float_signal_specification(%{
+            value_start: 0,
+            value_length: value_length,
+            endianness: endianness
+          })
+
+        {:ok, signal} = Signal.interpret(%{raw_data: Signal.build_raw(spec, value)}, spec)
+        expect(signal.value) |> to(eq(value))
+      end
+    end
+
+    it "round-trips a float through scale and offset" do
+      spec =
+        TestFactory.float_signal_specification(%{
+          value_start: 0,
+          scale: D.new(2),
+          offset: D.new(1)
+        })
+
+      raw = Signal.build_raw(spec, 5.0)
+      {:ok, signal} = Signal.interpret(%{raw_data: raw}, spec)
+      expect(signal.value) |> to(eq(5.0))
     end
 
     it "encodes a signed little-endian integer" do

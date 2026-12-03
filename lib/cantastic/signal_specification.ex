@@ -4,7 +4,8 @@ defmodule Cantastic.SignalSpecification do
   alias Cantastic.Util
   alias Decimal, as: D
 
-  @valid_kinds ["decimal", "integer", "static", "enum", "checksum"]
+  @valid_kinds ["decimal", "float", "integer", "static", "enum", "checksum"]
+  @valid_float_lengths [16, 32, 64]
   @valid_signs ["signed", "unsigned"]
   @valid_endiannesses ["big", "little"]
   @authorized_yaml_keys [
@@ -125,6 +126,13 @@ defmodule Cantastic.SignalSpecification do
         if !is_map(signal_specification.mapping) || signal_specification.mapping == %{} do
           throw(
             "[Yaml configuration error] A mapping is missing for the signal '#{signal_specification.network_name}#{signal_specification.frame_name}.#{signal_specification.name}' of kind 'enum'."
+          )
+        end
+
+      "float" ->
+        if !Enum.member?(@valid_float_lengths, signal_specification.value_length) do
+          throw(
+            "[Yaml configuration error] Signal '#{signal_specification.network_name}#{signal_specification.frame_name}.#{signal_specification.name}' of kind 'float' has a value_length of #{signal_specification.value_length}. An IEEE-754 signal must be #{@valid_float_lengths |> Enum.join(", ")} bits long."
           )
         end
 
