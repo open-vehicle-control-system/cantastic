@@ -18,7 +18,7 @@ defmodule Cantastic.Receiver do
 
   @id_mask 0x1FFFFFFF
   @eff_flag 0x80000000
-  @rtr_flag 0x40000000
+  @remote_transmission_request_flag 0x40000000
 
   def start_link(%{process_name: process_name} = args) do
     GenServer.start_link(__MODULE__, args, name: process_name)
@@ -90,15 +90,17 @@ defmodule Cantastic.Receiver do
 
     id = Bitwise.band(id_and_flags, @id_mask)
     extended = Bitwise.band(id_and_flags, @eff_flag) != 0
-    rtr = Bitwise.band(id_and_flags, @rtr_flag) != 0
+
+    remote_transmission_request =
+      Bitwise.band(id_and_flags, @remote_transmission_request_flag) != 0
 
     frame = %Frame{
       id: id,
       extended: extended,
-      rtr: rtr,
+      remote_transmission_request: remote_transmission_request,
       network_name: network_name,
       byte_number: byte_number,
-      raw_data: raw_data(raw_data, rtr),
+      raw_data: raw_data(raw_data, remote_transmission_request),
       created_at: DateTime.utc_now(),
       reception_timestamp: socket_message.reception_timestamp
     }
@@ -108,8 +110,8 @@ defmodule Cantastic.Receiver do
 
   # A remote request carries no data: its length field is the number of bytes
   # it is asking for, and the data bytes behind it are not meaningful.
-  defp raw_data(_raw_data, true = _rtr), do: <<>>
-  defp raw_data(raw_data, _rtr), do: raw_data
+  defp raw_data(_raw_data, true = _remote_transmission_request), do: <<>>
+  defp raw_data(raw_data, _remote_transmission_request), do: raw_data
 
   @impl true
   def handle_cast({:subscribe, frame_handler, frame_names}, state) do

@@ -55,7 +55,7 @@ defmodule Cantastic.EmitterSpec do
   defp battery_status_request_frame_spec do
     %FrameSpecification{
       id: 0x100,
-      rtr: true,
+      remote_transmission_request: true,
       name: "battery_status_request",
       network_name: :test_network,
       frequency: 50,
@@ -127,7 +127,7 @@ defmodule Cantastic.EmitterSpec do
     end
 
     context "when the frame is a remote request" do
-      it "sends it without a configure/3 call, with the RTR flag and no data" do
+      it "sends it without a configure/3 call, with the remote transmission request flag and no data" do
         {:ok, pid} =
           Emitter.start_link(%{
             process_name: :CantasticTestNetworkBatteryStatusRequestEmitter,

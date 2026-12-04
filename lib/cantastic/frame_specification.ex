@@ -16,14 +16,14 @@ defmodule Cantastic.FrameSpecification do
   # and the data frame answering it share an identifier -- so specifications
   # are keyed by the full can_id, not by the bare id.
   @eff_flag 0x80000000
-  @rtr_flag 0x40000000
+  @remote_transmission_request_flag 0x40000000
   @max_standard_id 0x7FF
   @max_extended_id 0x1FFFFFFF
 
   @authorized_yaml_keys [
     :id,
     :extended,
-    :rtr,
+    :remote_transmission_request,
     :name,
     :signals,
     :frequency,
@@ -49,7 +49,7 @@ defmodule Cantastic.FrameSpecification do
     :byte_number,
     :checksum_signal_specification,
     extended: false,
-    rtr: false,
+    remote_transmission_request: false,
     checksum_required: false
   ]
 
@@ -80,7 +80,7 @@ defmodule Cantastic.FrameSpecification do
     frame_specification = %Cantastic.FrameSpecification{
       id: yaml_frame_specification.id,
       extended: yaml_frame_specification[:extended] == true,
-      rtr: yaml_frame_specification[:rtr] == true,
+      remote_transmission_request: yaml_frame_specification[:remote_transmission_request] == true,
       name: yaml_frame_specification.name,
       network_name: network_name,
       frequency: yaml_frame_specification[:frequency],
@@ -136,7 +136,8 @@ defmodule Cantastic.FrameSpecification do
       )
     end
 
-    if frame_specificaton.rtr && frame_specificaton.signal_specifications != [] do
+    if frame_specificaton.remote_transmission_request &&
+         frame_specificaton.signal_specifications != [] do
       throw(
         "[Yaml configuration error] Frame '#{frame_specificaton.network_name}.#{frame_specificaton.name}' is a remote transmission request, which carries no data, so it cannot define signals. Declare the frame answering it separately."
       )
@@ -166,14 +167,14 @@ defmodule Cantastic.FrameSpecification do
   def can_id(frame) do
     frame.id
     |> flag(@eff_flag, Map.get(frame, :extended, false))
-    |> flag(@rtr_flag, Map.get(frame, :rtr, false))
+    |> flag(
+      @remote_transmission_request_flag,
+      Map.get(frame, :remote_transmission_request, false)
+    )
   end
 
   @doc false
   def eff_flag, do: @eff_flag
-
-  @doc false
-  def rtr_flag, do: @rtr_flag
 
   defp flag(id, flag, true), do: Bitwise.bor(id, flag)
   defp flag(id, _flag, _set), do: id
