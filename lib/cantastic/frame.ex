@@ -8,9 +8,9 @@ defmodule Cantastic.Frame do
 
     * `:id` The frame id (`Integer`): 11 bits, or 29 bits when `:extended` is true.
     * `:extended` Whether the frame uses the 29-bit identifier format (CAN 2.0B).
-    * `:rtr` Whether the frame is a remote transmission request, asking the node
-      that owns the id to send the matching data frame. An RTR frame carries no
-      data of its own.
+    * `:remote_transmission_request` Whether the frame is a remote transmission
+      request, asking the node that owns the id to send the matching data frame.
+      A remote transmission request carries no data of its own.
     * `:name` The frame name.
     * `:byte_number` The number of data bytes in this frame.
     * `:raw_data` The raw bytes received on the CAN network.
@@ -32,7 +32,7 @@ defmodule Cantastic.Frame do
     :created_at,
     :reception_timestamp,
     extended: false,
-    rtr: false,
+    remote_transmission_request: false,
     signals: %{}
   ]
 
@@ -43,7 +43,7 @@ defmodule Cantastic.Frame do
     frame = %__MODULE__{
       id: frame_specification.id,
       extended: frame_specification.extended,
-      rtr: frame_specification.rtr,
+      remote_transmission_request: frame_specification.remote_transmission_request,
       network_name: frame_specification.network_name,
       raw_data: raw_data,
       byte_number: frame_specification.byte_number,
@@ -126,15 +126,17 @@ defmodule Cantastic.Frame do
     |> Integer.to_string(16)
     |> String.pad_leading(8, "0")
     |> Kernel.<>(" (ext)")
-    |> format_rtr(frame)
+    |> format_remote_transmission_request(frame)
   end
 
   def format_id(frame) do
-    frame.id |> Util.integer_to_hex() |> format_rtr(frame)
+    frame.id |> Util.integer_to_hex() |> format_remote_transmission_request(frame)
   end
 
-  defp format_rtr(formatted, %{rtr: true}), do: formatted <> " (rtr)"
-  defp format_rtr(formatted, _frame), do: formatted
+  defp format_remote_transmission_request(formatted, %{remote_transmission_request: true}),
+    do: formatted <> " (remote request)"
+
+  defp format_remote_transmission_request(formatted, _frame), do: formatted
 
   @doc false
   def format_data(frame) do

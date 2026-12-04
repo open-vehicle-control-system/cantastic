@@ -34,14 +34,15 @@ defmodule Cantastic.FrameSpec do
       # The byte count is what the request asks for; it carries no data.
       let :frame, do: %Frame{
         id: 0x7A1,
-        rtr: true,
+        remote_transmission_request: true,
         raw_data: <<>>,
         byte_number: 8,
         network_name: :my_network
       }
 
       it "marks it as a remote request" do
-        expect(Frame.to_string(frame())) |> to(eq("[Frame] my_network - 7A1 (rtr)  [8]  "))
+        expect(Frame.to_string(frame()))
+        |> to(eq("[Frame] my_network - 7A1 (remote request)  [8]  "))
       end
     end
   end
@@ -57,14 +58,20 @@ defmodule Cantastic.FrameSpec do
     end
 
     it "sets CAN_RTR_FLAG for a remote request, with no data behind it" do
-      frame = %Frame{id: 0x009, rtr: true, raw_data: <<>>, byte_number: 0}
+      frame = %Frame{id: 0x009, remote_transmission_request: true, raw_data: <<>>, byte_number: 0}
 
       expect(Frame.to_raw(frame))
       |> to(eq(<<0x09, 0x00, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>))
     end
 
     it "sets both flags for an extended remote request" do
-      frame = %Frame{id: 0x009, extended: true, rtr: true, raw_data: <<>>, byte_number: 0}
+      frame = %Frame{
+        id: 0x009,
+        extended: true,
+        remote_transmission_request: true,
+        raw_data: <<>>,
+        byte_number: 0
+      }
 
       expect(Frame.to_raw(frame))
       |> to(eq(<<0x09, 0x00, 0x00, 0xC0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0>>))

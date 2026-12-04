@@ -165,7 +165,7 @@ can_networks:
 |-----|-------------|----------|---------------|
 | `:id` | The CAN Frame ID: 11 bits (up to 0x7FF), or 29 bits when `:extended` is true | True | |
 | `:extended` | Whether the frame uses the 29-bit identifier format (CAN 2.0B "extended frame"). Standard and extended frames coexist on one bus, and a standard and an extended frame with the same numeric id are two different frames | False | false |
-| `:rtr` | Whether the frame is a remote transmission request, asking whoever owns the id to send the matching data frame. An RTR frame carries no data, so it cannot define signals (see below) | False | false |
+| `:remote_transmission_request` | Whether the frame is a remote transmission request, asking whoever owns the id to send the matching data frame. A remote transmission request carries no data, so it cannot define signals (see below) | False | false |
 | `:name` | The CAN Frame name, will be used in your own code to reference it | True |  |
 | `:frequency` | The frequency is milliseconds at which the frame should be emitted/is expected to be received | True for emitted frames, False for received frames |  |
 | `:allowed_frequency_leeway` | The tolerance in milliseconds to be added to the frequency by the `Cantastic.ReceivedFrameWatcher` when monitoring the frame frequency | False | 10 |
@@ -197,10 +197,11 @@ can_networks:
 #### Remote transmission requests
 
 A device that answers a poll rather than broadcasting on its own uses a remote
-transmission request: you send a frame with the RTR bit set and no data, and the
-node owning that id replies with the matching data frame. The request and the
-reply share an identifier, so they are declared as two frames with the same
-`:id` — the request under `emitted_frames` with `rtr: true`, the reply under
+transmission request: you send a frame with the remote transmission request bit
+set and no data, and the node owning that id replies with the matching data
+frame. The request and the reply share an identifier, so they are declared as
+two frames with the same `:id` — the request under `emitted_frames` with
+`remote_transmission_request: true`, the reply under
 `received_frames` with the signals on it.
 
 ```YAML
@@ -210,7 +211,7 @@ can_networks:
     emitted_frames:
       - name: get_encoder_estimates_request
         id: 0x129
-        rtr: true
+        remote_transmission_request: true
         frequency: 20
     received_frames:
       - name: encoder_estimates
@@ -227,10 +228,11 @@ Enabling the emitter polls at its `:frequency`; subscribers to the received
 frame get the replies, and `Cantastic.ReceivedFrameWatcher` reports a node that
 stops answering. `Cantastic.Emitter.send_frame/2` sends a single request.
 
-Frames are keyed by their full SocketCAN `can_id`, which includes the RTR bit,
-so a remote request and the data frame answering it never collide. A remote
-request arriving from another node is delivered like any other frame, with
-`:rtr` set and an empty `:raw_data`; its `:byte_number` is the number of bytes
+Frames are keyed by their full SocketCAN `can_id`, which includes the remote
+transmission request bit, so a remote request and the data frame answering it
+never collide. A remote request arriving from another node is delivered like
+any other frame, with `:remote_transmission_request` set and an empty
+`:raw_data`; its `:byte_number` is the number of bytes
 being asked for.
 
 #### Signal definitions

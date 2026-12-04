@@ -63,18 +63,23 @@ defmodule Cantastic.FrameSpecificationSpec do
           :receive
         )
 
-      expect(spec.rtr) |> to(eq(false))
+      expect(spec.remote_transmission_request) |> to(eq(false))
     end
 
     it "keys a remote request by its id with CAN_RTR_FLAG set" do
       {:ok, spec} =
         FrameSpecification.from_yaml(
           :ovcs,
-          %{id: 0x009, rtr: true, name: "get_encoder_estimates_request", frequency: 20},
+          %{
+            id: 0x009,
+            remote_transmission_request: true,
+            name: "get_encoder_estimates_request",
+            frequency: 20
+          },
           :emit
         )
 
-      expect(spec.rtr) |> to(eq(true))
+      expect(spec.remote_transmission_request) |> to(eq(true))
       expect(FrameSpecification.can_id(spec)) |> to(eq(0x40000009))
     end
 
@@ -82,7 +87,7 @@ defmodule Cantastic.FrameSpecificationSpec do
       {:ok, request} =
         FrameSpecification.from_yaml(
           :ovcs,
-          %{id: 0x009, rtr: true, name: "request", frequency: 20},
+          %{id: 0x009, remote_transmission_request: true, name: "request", frequency: 20},
           :emit
         )
 
@@ -102,7 +107,13 @@ defmodule Cantastic.FrameSpecificationSpec do
         thrown(fn ->
           FrameSpecification.from_yaml(
             :ovcs,
-            %{id: 0x009, rtr: true, name: "request", frequency: 20, signals: signals()},
+            %{
+              id: 0x009,
+              remote_transmission_request: true,
+              name: "request",
+              frequency: 20,
+              signals: signals()
+            },
             :emit
           )
         end)

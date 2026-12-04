@@ -60,7 +60,7 @@ defmodule Cantastic.ReceiverSpec do
   defp battery_status_request_frame_spec do
     %FrameSpecification{
       id: 0x100,
-      rtr: true,
+      remote_transmission_request: true,
       name: "battery_status_request",
       network_name: :test_network,
       signal_specifications: [],
@@ -207,7 +207,7 @@ defmodule Cantastic.ReceiverSpec do
 
       assert_receive {:handle_frame, %Frame{name: "battery_status_request"} = frame}, 1_000
 
-      expect(frame.rtr) |> to(eq(true))
+      expect(frame.remote_transmission_request) |> to(eq(true))
       expect(frame.raw_data) |> to(eq(<<>>))
     end
 
