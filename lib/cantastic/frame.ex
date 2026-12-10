@@ -8,6 +8,9 @@ defmodule Cantastic.Frame do
 
     * `:id` The frame id (`Integer`): 11 bits, or 29 bits when `:extended` is true.
     * `:extended` Whether the frame uses the 29-bit identifier format (CAN 2.0B).
+    * `:remote_transmission_request` Whether the frame is a remote transmission
+      request, asking the node that owns the id to send the matching data frame.
+      A remote transmission request carries no data of its own.
     * `:name` The frame name.
     * `:byte_number` The number of data bytes in this frame.
     * `:raw_data` The raw bytes received on the CAN network.
@@ -29,6 +32,7 @@ defmodule Cantastic.Frame do
     :created_at,
     :reception_timestamp,
     extended: false,
+    remote_transmission_request: false,
     signals: %{}
   ]
 
@@ -39,6 +43,7 @@ defmodule Cantastic.Frame do
     frame = %__MODULE__{
       id: frame_specification.id,
       extended: frame_specification.extended,
+      remote_transmission_request: frame_specification.remote_transmission_request,
       network_name: frame_specification.network_name,
       raw_data: raw_data,
       byte_number: frame_specification.byte_number,
@@ -117,12 +122,21 @@ defmodule Cantastic.Frame do
 
   @doc false
   def format_id(%{extended: true} = frame) do
-    frame.id |> Integer.to_string(16) |> String.pad_leading(8, "0") |> Kernel.<>(" (ext)")
+    frame.id
+    |> Integer.to_string(16)
+    |> String.pad_leading(8, "0")
+    |> Kernel.<>(" (ext)")
+    |> format_remote_transmission_request(frame)
   end
 
   def format_id(frame) do
-    frame.id |> Util.integer_to_hex()
+    frame.id |> Util.integer_to_hex() |> format_remote_transmission_request(frame)
   end
+
+  defp format_remote_transmission_request(formatted, %{remote_transmission_request: true}),
+    do: formatted <> " (remote request)"
+
+  defp format_remote_transmission_request(formatted, _frame), do: formatted
 
   @doc false
   def format_data(frame) do
@@ -139,8 +153,10 @@ defmodule Cantastic.Frame do
     padding = 8 - byte_number
 
     # struct can_frame: a 32-bit can_id (identifier plus flags, CAN_EFF_FLAG
-    # for an extended frame), the data length, three bytes of padding, and
-    # eight data bytes.
+    # for an extended frame and CAN_RTR_FLAG for a remote request), the data
+    # length, three bytes of padding, and eight data bytes. A remote request
+    # declares no signals, so its data length is zero and the data bytes are
+    # all padding.
     <<FrameSpecification.can_id(frame)::little-integer-size(32), byte_number, 0::3*8>> <>
       frame.raw_data <>
       <<0::padding*8>>

@@ -57,6 +57,20 @@ defmodule Cantastic.ReceiverSpec do
     }
   end
 
+  defp battery_status_request_frame_spec do
+    %FrameSpecification{
+      id: 0x100,
+      remote_transmission_request: true,
+      name: "battery_status_request",
+      network_name: :test_network,
+      signal_specifications: [],
+      frame_handlers: [],
+      data_length: 0,
+      byte_number: 0,
+      checksum_required: false
+    }
+  end
+
   defp vesc_status_frame_spec do
     %FrameSpecification{
       id: 0x903,
@@ -143,6 +157,65 @@ defmodule Cantastic.ReceiverSpec do
       FakeSocket.push_recv(socketcan_frame(0x903, <<0x00, 0x00, 0x27, 0x10>>))
 
       refute_receive {:handle_frame, _}, 200
+    end
+  end
+
+  describe "receiving a remote request" do
+    before do
+      allow(Cantastic.Socket)
+      |> to(
+        accept(:receive_message, fn _socket ->
+          raw = FakeSocket.pop_recv()
+          {:ok, %SocketMessage{raw: raw, reception_timestamp: 0}}
+        end)
+      )
+
+      {:ok, pid} =
+        Receiver.start_link(%{
+          process_name: @receiver_process_name,
+          frame_specifications: %{
+            0x100 => battery_status_frame_spec(),
+            0x40000100 => battery_status_request_frame_spec()
+          },
+          socket: :fake_socket,
+          network_name: :test_network
+        })
+
+      {:shared, receiver_pid: pid}
+    end
+
+    finally do
+      pid = shared.receiver_pid
+
+      if Process.alive?(pid) do
+        Process.unlink(pid)
+        ref = Process.monitor(pid)
+        Process.exit(pid, :kill)
+
+        receive do
+          {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+        after
+          500 -> :ok
+        end
+      end
+    end
+
+    it "delivers it flagged as a remote request, carrying no data" do
+      :ok = Receiver.subscribe(self(), :test_network, "battery_status_request")
+      # CAN_RTR_FLAG set, asking for the two bytes battery_status carries.
+      FakeSocket.push_recv(socketcan_frame(0x40000100, <<0x00, 0x00>>))
+
+      assert_receive {:handle_frame, %Frame{name: "battery_status_request"} = frame}, 1_000
+
+      expect(frame.remote_transmission_request) |> to(eq(true))
+      expect(frame.raw_data) |> to(eq(<<>>))
+    end
+
+    it "does not deliver it as the data frame sharing its id" do
+      :ok = Receiver.subscribe(self(), :test_network, "battery_status")
+      FakeSocket.push_recv(socketcan_frame(0x40000100, <<0x00, 0x00>>))
+
+      refute_receive {:handle_frame, %Frame{name: "battery_status"}}, 200
     end
   end
 
